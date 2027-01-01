@@ -1,0 +1,4709 @@
+{
+  "migrations": [
+    {
+      "name": "001_cafe.sql",
+      "checksum": "077433b45886e4e3f8b0367cd9c2c1cf01ef6590719efab5633d328d2445a8b1"
+    },
+    {
+      "name": "002_views.sql",
+      "checksum": "b2797eb6a6462dfe7f8ec04c8b257903d096749f99f5d0afdddcc1ac4873274e"
+    },
+    {
+      "name": "003_reporting.sql",
+      "checksum": "eec2d57e35d9f0befc83e8f2c117a08a3f1da1d027245dd7704c946101902076"
+    },
+    {
+      "name": "004_delivery.sql",
+      "checksum": "a400e477ca47741beba98ebf6303efe2a0b8d1ecbdc992942979de3d5d750c30"
+    },
+    {
+      "name": "005_restock.sql",
+      "checksum": "3113966019b4ec3dc86be92eb7b24633d6e4d71b7d633f4337e6defdadbe28d5"
+    },
+    {
+      "name": "006_purchase_source.sql",
+      "checksum": "4effb84a5e725a0bbf1a5343c6fe24830166d0ce8c30d6a136ef23bb12401abf"
+    },
+    {
+      "name": "007_booking.sql",
+      "checksum": "cd9f47bb7438ee2ed02e45de3c6162eaa5f1b143475b77a6ce27c4469c8d4bb4"
+    },
+    {
+      "name": "008_payroll.sql",
+      "checksum": "a37b8a2bcffafa146ec7b9638b4361e3041b0195424819673d355fac2227c92a"
+    },
+    {
+      "name": "009_toppings.sql",
+      "checksum": "55f57c2341e4a727e5672f98f8457f03ddeba91eb5cd40ad065f06d002a903f3"
+    },
+    {
+      "name": "010_service_requests.sql",
+      "checksum": "d1fe7e39366beeb4f50d36ac19a9c6dc366ae0923a4410b5cbc5ffb4f02ad0ed"
+    },
+    {
+      "name": "011_business_plans.sql",
+      "checksum": "05bdeaea7be1b998172d340811650bc3ca10f052362c882c2b3d035786023d94"
+    },
+    {
+      "name": "012_managed_domain.sql",
+      "checksum": "252da4f35136db7a0b3e38668c5c0feaa61edf5ebf0e5b810e66d50d1ac15080"
+    },
+    {
+      "name": "013_email_auth.sql",
+      "checksum": "30bb5b5bf674e9a1be5ce634b8ff5c3bad08f857cd21950349858ed83992da4b"
+    }
+  ],
+  "tables": [
+    {
+      "name": "attendance",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "staff_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "hourly_rate",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "clock_in",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "clock_out",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "payout_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "attendance_check",
+          "kind": "c",
+          "fields": [
+            "clock_out",
+            "clock_in"
+          ],
+          "definition": "CHECK ((clock_out >= clock_in))"
+        },
+        {
+          "name": "attendance_hourly_rate_check",
+          "kind": "c",
+          "fields": [
+            "hourly_rate"
+          ],
+          "definition": "CHECK ((hourly_rate >= 0))"
+        },
+        {
+          "name": "attendance_payout_id_fkey",
+          "kind": "f",
+          "fields": [
+            "payout_id"
+          ],
+          "ref": "payouts",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (payout_id) REFERENCES payouts(id)"
+        },
+        {
+          "name": "attendance_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "attendance_staff_id_fkey",
+          "kind": "f",
+          "fields": [
+            "staff_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (staff_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "paid_time_closed",
+          "kind": "c",
+          "fields": [
+            "payout_id",
+            "clock_out"
+          ],
+          "definition": "CHECK (((payout_id IS NULL) OR (clock_out IS NOT NULL)))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "attendance_clock_in_idx",
+          "definition": "CREATE INDEX attendance_clock_in_idx ON public.attendance USING btree (clock_in)",
+          "global_unique": false,
+          "fields": [
+            "clock_in"
+          ]
+        },
+        {
+          "name": "clocked_in",
+          "definition": "CREATE UNIQUE INDEX clocked_in ON public.attendance USING btree (staff_id) WHERE (clock_out IS NULL)",
+          "global_unique": false,
+          "fields": [
+            "staff_id"
+          ]
+        },
+        {
+          "name": "payable_attendance",
+          "definition": "CREATE INDEX payable_attendance ON public.attendance USING btree (staff_id, clock_in) WHERE (payout_id IS NULL)",
+          "global_unique": false,
+          "fields": [
+            "staff_id",
+            "clock_in"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "audit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "a",
+          "default": null
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "actor_name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "entity",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "detail",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "audit_actor_id_fkey",
+          "kind": "f",
+          "fields": [
+            "actor_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (actor_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "audit_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "audit_created_at_idx",
+          "definition": "CREATE INDEX audit_created_at_idx ON public.audit USING btree (created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bank_events",
+      "columns": [
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "amount",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "bank_events_order_id_fkey",
+          "kind": "f",
+          "fields": [
+            "order_id"
+          ],
+          "ref": "orders",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "bank_events_pkey",
+          "kind": "p",
+          "fields": [
+            "external_id"
+          ],
+          "definition": "PRIMARY KEY (external_id)"
+        },
+        {
+          "name": "bank_events_state_check",
+          "kind": "c",
+          "fields": [
+            "state"
+          ],
+          "definition": "CHECK ((state = ANY (ARRAY['matched'::text, 'unmatched'::text, 'resolved'::text])))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "bank_events_state_idx",
+          "definition": "CREATE INDEX bank_events_state_idx ON public.bank_events USING btree (state)",
+          "global_unique": false,
+          "fields": [
+            "state"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bills",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "rule_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "amount",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "due_on",
+          "type": "date",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "bills_amount_check",
+          "kind": "c",
+          "fields": [
+            "amount"
+          ],
+          "definition": "CHECK ((amount > 0))"
+        },
+        {
+          "name": "bills_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "bills_rule_id_due_on_key",
+          "kind": "u",
+          "fields": [
+            "rule_id",
+            "due_on"
+          ],
+          "definition": "UNIQUE (rule_id, due_on)"
+        },
+        {
+          "name": "bills_rule_id_fkey",
+          "kind": "f",
+          "fields": [
+            "rule_id"
+          ],
+          "ref": "expense_rules",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (rule_id) REFERENCES expense_rules(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "one_bill_per_month",
+          "definition": "CREATE UNIQUE INDEX one_bill_per_month ON public.bills USING btree (rule_id, date_trunc('month'::text, (due_on)::timestamp without time zone))",
+          "global_unique": false,
+          "fields": [
+            "rule_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "business_plans",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "inputs",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "1"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "business_plans_inputs_check",
+          "kind": "c",
+          "fields": [
+            "inputs"
+          ],
+          "definition": "CHECK ((jsonb_typeof(inputs) = 'object'::text))"
+        },
+        {
+          "name": "business_plans_name_check",
+          "kind": "c",
+          "fields": [
+            "name"
+          ],
+          "definition": "CHECK (((char_length(name) >= 1) AND (char_length(name) <= 100)))"
+        },
+        {
+          "name": "business_plans_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "business_plans_updated_by_fkey",
+          "kind": "f",
+          "fields": [
+            "updated_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (updated_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "business_plans_version_check",
+          "kind": "c",
+          "fields": [
+            "version"
+          ],
+          "definition": "CHECK ((version >= 1))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "business_plans_by_name",
+          "definition": "CREATE UNIQUE INDEX business_plans_by_name ON public.business_plans USING btree (lower(name))",
+          "global_unique": false,
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "cafe_tables",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "area",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "seats",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "token",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "cafe_tables_name_key",
+          "kind": "u",
+          "fields": [
+            "name"
+          ],
+          "definition": "UNIQUE (name)"
+        },
+        {
+          "name": "cafe_tables_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "cafe_tables_seats_check",
+          "kind": "c",
+          "fields": [
+            "seats"
+          ],
+          "definition": "CHECK ((seats > 0))"
+        },
+        {
+          "name": "cafe_tables_token_key",
+          "kind": "u",
+          "fields": [
+            "token"
+          ],
+          "definition": "UNIQUE (token)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "commands",
+      "columns": [
+        {
+          "name": "actor",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "key",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "fingerprint",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "commands_pkey",
+          "kind": "p",
+          "fields": [
+            "actor",
+            "key"
+          ],
+          "definition": "PRIMARY KEY (actor, key)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "commands_created_at_idx",
+          "definition": "CREATE INDEX commands_created_at_idx ON public.commands USING btree (created_at)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "customers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "birthday",
+          "type": "date",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "points",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "customers_phone_key",
+          "kind": "u",
+          "fields": [
+            "phone"
+          ],
+          "definition": "UNIQUE (phone)"
+        },
+        {
+          "name": "customers_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "entries",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "shift_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "amount",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "purchase_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "bill_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "entries_actor_id_fkey",
+          "kind": "f",
+          "fields": [
+            "actor_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (actor_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "entries_amount_check",
+          "kind": "c",
+          "fields": [
+            "amount"
+          ],
+          "definition": "CHECK ((amount > 0))"
+        },
+        {
+          "name": "entries_bill_id_fkey",
+          "kind": "f",
+          "fields": [
+            "bill_id"
+          ],
+          "ref": "bills",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (bill_id) REFERENCES bills(id)"
+        },
+        {
+          "name": "entries_bill_id_key",
+          "kind": "u",
+          "fields": [
+            "bill_id"
+          ],
+          "definition": "UNIQUE (bill_id)"
+        },
+        {
+          "name": "entries_check",
+          "kind": "c",
+          "fields": [
+            "kind",
+            "purchase_id"
+          ],
+          "definition": "CHECK (((kind = 'purchase'::text) = (purchase_id IS NOT NULL)))"
+        },
+        {
+          "name": "entries_check1",
+          "kind": "c",
+          "fields": [
+            "method",
+            "shift_id"
+          ],
+          "definition": "CHECK (((method <> 'cash'::text) OR (shift_id IS NOT NULL)))"
+        },
+        {
+          "name": "entries_kind_check",
+          "kind": "c",
+          "fields": [
+            "kind"
+          ],
+          "definition": "CHECK ((kind = ANY (ARRAY['expense'::text, 'income'::text, 'deposit'::text, 'withdraw'::text, 'purchase'::text])))"
+        },
+        {
+          "name": "entries_method_check",
+          "kind": "c",
+          "fields": [
+            "method"
+          ],
+          "definition": "CHECK ((method = ANY (ARRAY['cash'::text, 'transfer'::text, 'card'::text])))"
+        },
+        {
+          "name": "entries_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "entries_purchase_id_fkey",
+          "kind": "f",
+          "fields": [
+            "purchase_id"
+          ],
+          "ref": "purchases",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (purchase_id) REFERENCES purchases(id)"
+        },
+        {
+          "name": "entries_purchase_id_key",
+          "kind": "u",
+          "fields": [
+            "purchase_id"
+          ],
+          "definition": "UNIQUE (purchase_id)"
+        },
+        {
+          "name": "entries_shift_id_fkey",
+          "kind": "f",
+          "fields": [
+            "shift_id"
+          ],
+          "ref": "shifts",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (shift_id) REFERENCES shifts(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "entries_created_at_idx",
+          "definition": "CREATE INDEX entries_created_at_idx ON public.entries USING btree (created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "entries_shift_id_idx",
+          "definition": "CREATE INDEX entries_shift_id_idx ON public.entries USING btree (shift_id)",
+          "global_unique": false,
+          "fields": [
+            "shift_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "expense_rules",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "amount",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "due_day",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false,
+          "identity": "",
+          "default": "CURRENT_DATE"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "expense_rules_amount_check",
+          "kind": "c",
+          "fields": [
+            "amount"
+          ],
+          "definition": "CHECK ((amount > 0))"
+        },
+        {
+          "name": "expense_rules_due_day_check",
+          "kind": "c",
+          "fields": [
+            "due_day"
+          ],
+          "definition": "CHECK (((due_day >= 1) AND (due_day <= 31)))"
+        },
+        {
+          "name": "expense_rules_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "ingredients",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "minimum",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "target",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "ingredients_check",
+          "kind": "c",
+          "fields": [
+            "target",
+            "minimum"
+          ],
+          "definition": "CHECK ((target >= minimum))"
+        },
+        {
+          "name": "ingredients_minimum_check",
+          "kind": "c",
+          "fields": [
+            "minimum"
+          ],
+          "definition": "CHECK ((minimum >= (0)::numeric))"
+        },
+        {
+          "name": "ingredients_name_key",
+          "kind": "u",
+          "fields": [
+            "name"
+          ],
+          "definition": "UNIQUE (name)"
+        },
+        {
+          "name": "ingredients_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "ingredients_supplier_id_fkey",
+          "kind": "f",
+          "fields": [
+            "supplier_id"
+          ],
+          "ref": "suppliers",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "jobs",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "'pending'::text"
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "next_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "error",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "remote_id",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "lookup_url",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "tracking",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "checks",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "lease",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "jobs_kind_check",
+          "kind": "c",
+          "fields": [
+            "kind"
+          ],
+          "definition": "CHECK ((kind = ANY (ARRAY['invoice'::text, 'credit'::text, 'kitchen'::text, 'receipt'::text])))"
+        },
+        {
+          "name": "jobs_kind_order_id_key",
+          "kind": "u",
+          "fields": [
+            "kind",
+            "order_id"
+          ],
+          "definition": "UNIQUE (kind, order_id)"
+        },
+        {
+          "name": "jobs_order_id_fkey",
+          "kind": "f",
+          "fields": [
+            "order_id"
+          ],
+          "ref": "orders",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "jobs_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "jobs_state_check",
+          "kind": "c",
+          "fields": [
+            "state"
+          ],
+          "definition": "CHECK ((state = ANY (ARRAY['pending'::text, 'sending'::text, 'waiting'::text, 'done'::text, 'failed'::text, 'held'::text, 'cancelled'::text])))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "jobs_state_next_at_idx",
+          "definition": "CREATE INDEX jobs_state_next_at_idx ON public.jobs USING btree (state, next_at)",
+          "global_unique": false,
+          "fields": [
+            "state",
+            "next_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lots",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "ingredient_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "purchase_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "expires_on",
+          "type": "date",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "initial_qty",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "qty",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "initial_cost",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "cost",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "lots_check",
+          "kind": "c",
+          "fields": [
+            "qty",
+            "initial_qty",
+            "cost",
+            "initial_cost"
+          ],
+          "definition": "CHECK (((qty <= initial_qty) AND (cost <= initial_cost)))"
+        },
+        {
+          "name": "lots_cost_check",
+          "kind": "c",
+          "fields": [
+            "cost"
+          ],
+          "definition": "CHECK ((cost >= 0))"
+        },
+        {
+          "name": "lots_ingredient_id_fkey",
+          "kind": "f",
+          "fields": [
+            "ingredient_id"
+          ],
+          "ref": "ingredients",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (ingredient_id) REFERENCES ingredients(id)"
+        },
+        {
+          "name": "lots_initial_cost_check",
+          "kind": "c",
+          "fields": [
+            "initial_cost"
+          ],
+          "definition": "CHECK ((initial_cost >= 0))"
+        },
+        {
+          "name": "lots_initial_qty_check",
+          "kind": "c",
+          "fields": [
+            "initial_qty"
+          ],
+          "definition": "CHECK ((initial_qty > (0)::numeric))"
+        },
+        {
+          "name": "lots_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "lots_purchase_id_fkey",
+          "kind": "f",
+          "fields": [
+            "purchase_id"
+          ],
+          "ref": "purchases",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (purchase_id) REFERENCES purchases(id)"
+        },
+        {
+          "name": "lots_qty_check",
+          "kind": "c",
+          "fields": [
+            "qty"
+          ],
+          "definition": "CHECK ((qty >= (0)::numeric))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "lots_ingredient_id_expires_on_received_at_idx",
+          "definition": "CREATE INDEX lots_ingredient_id_expires_on_received_at_idx ON public.lots USING btree (ingredient_id, expires_on, received_at) WHERE (qty > (0)::numeric)",
+          "global_unique": false,
+          "fields": [
+            "ingredient_id",
+            "expires_on",
+            "received_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "maintenance",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "last_success",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "last_attempt",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "maintenance_pkey",
+          "kind": "p",
+          "fields": [
+            "name"
+          ],
+          "definition": "PRIMARY KEY (name)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "orders",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "number",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "a",
+          "default": null
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "tracking",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "shift_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "service",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "table_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "table_name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "guest",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "items",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "needs",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "subtotal",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "promo_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "promo_code",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "discount",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "points_used",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "points_earned",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "total",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "cost",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "payment",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "'unpaid'::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "ready_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "served_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "refunded_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "stock_returned",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        },
+        {
+          "name": "buyer",
+          "type": "jsonb",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "orders_check",
+          "kind": "c",
+          "fields": [
+            "total",
+            "subtotal",
+            "discount"
+          ],
+          "definition": "CHECK ((total = (subtotal - discount)))"
+        },
+        {
+          "name": "orders_check1",
+          "kind": "c",
+          "fields": [
+            "table_id",
+            "service"
+          ],
+          "definition": "CHECK (((table_id IS NOT NULL) = (service = 'table'::text)))"
+        },
+        {
+          "name": "orders_check2",
+          "kind": "c",
+          "fields": [
+            "paid_at",
+            "payment"
+          ],
+          "definition": "CHECK (((paid_at IS NULL) = (payment = 'unpaid'::text)))"
+        },
+        {
+          "name": "orders_check3",
+          "kind": "c",
+          "fields": [
+            "refunded_at",
+            "payment"
+          ],
+          "definition": "CHECK (((refunded_at IS NOT NULL) = (payment = 'refunded'::text)))"
+        },
+        {
+          "name": "orders_cost_check",
+          "kind": "c",
+          "fields": [
+            "cost"
+          ],
+          "definition": "CHECK ((cost >= 0))"
+        },
+        {
+          "name": "orders_created_by_fkey",
+          "kind": "f",
+          "fields": [
+            "created_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (created_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "orders_customer_id_fkey",
+          "kind": "f",
+          "fields": [
+            "customer_id"
+          ],
+          "ref": "customers",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id)"
+        },
+        {
+          "name": "orders_discount_check",
+          "kind": "c",
+          "fields": [
+            "discount"
+          ],
+          "definition": "CHECK ((discount >= 0))"
+        },
+        {
+          "name": "orders_items_check",
+          "kind": "c",
+          "fields": [
+            "items"
+          ],
+          "definition": "CHECK ((jsonb_array_length(items) > 0))"
+        },
+        {
+          "name": "orders_number_key",
+          "kind": "u",
+          "fields": [
+            "number"
+          ],
+          "definition": "UNIQUE (number)"
+        },
+        {
+          "name": "orders_payment_check",
+          "kind": "c",
+          "fields": [
+            "payment"
+          ],
+          "definition": "CHECK ((payment = ANY (ARRAY['unpaid'::text, 'paid'::text, 'refunded'::text])))"
+        },
+        {
+          "name": "orders_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "orders_points_earned_check",
+          "kind": "c",
+          "fields": [
+            "points_earned"
+          ],
+          "definition": "CHECK ((points_earned >= 0))"
+        },
+        {
+          "name": "orders_points_used_check",
+          "kind": "c",
+          "fields": [
+            "points_used"
+          ],
+          "definition": "CHECK ((points_used >= 0))"
+        },
+        {
+          "name": "orders_promo_id_fkey",
+          "kind": "f",
+          "fields": [
+            "promo_id"
+          ],
+          "ref": "promotions",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (promo_id) REFERENCES promotions(id)"
+        },
+        {
+          "name": "orders_reference_key",
+          "kind": "u",
+          "fields": [
+            "reference"
+          ],
+          "definition": "UNIQUE (reference)"
+        },
+        {
+          "name": "orders_service_check",
+          "kind": "c",
+          "fields": [
+            "service"
+          ],
+          "definition": "CHECK ((service = ANY (ARRAY['table'::text, 'takeaway'::text, 'delivery'::text])))"
+        },
+        {
+          "name": "orders_shift_id_fkey",
+          "kind": "f",
+          "fields": [
+            "shift_id"
+          ],
+          "ref": "shifts",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (shift_id) REFERENCES shifts(id)"
+        },
+        {
+          "name": "orders_source_check",
+          "kind": "c",
+          "fields": [
+            "source"
+          ],
+          "definition": "CHECK ((source = ANY (ARRAY['pos'::text, 'qr'::text])))"
+        },
+        {
+          "name": "orders_state_check",
+          "kind": "c",
+          "fields": [
+            "state"
+          ],
+          "definition": "CHECK ((state = ANY (ARRAY['pending'::text, 'queued'::text, 'making'::text, 'ready'::text, 'served'::text, 'cancelled'::text])))"
+        },
+        {
+          "name": "orders_subtotal_check",
+          "kind": "c",
+          "fields": [
+            "subtotal"
+          ],
+          "definition": "CHECK ((subtotal > 0))"
+        },
+        {
+          "name": "orders_table_id_fkey",
+          "kind": "f",
+          "fields": [
+            "table_id"
+          ],
+          "ref": "cafe_tables",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (table_id) REFERENCES cafe_tables(id)"
+        },
+        {
+          "name": "orders_total_check",
+          "kind": "c",
+          "fields": [
+            "total"
+          ],
+          "definition": "CHECK ((total >= 0))"
+        },
+        {
+          "name": "orders_tracking_key",
+          "kind": "u",
+          "fields": [
+            "tracking"
+          ],
+          "definition": "UNIQUE (tracking)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_cancelled_at_idx",
+          "definition": "CREATE INDEX orders_cancelled_at_idx ON public.orders USING btree (cancelled_at) WHERE (cancelled_at IS NOT NULL)",
+          "global_unique": false,
+          "fields": [
+            "cancelled_at"
+          ]
+        },
+        {
+          "name": "orders_created_at_idx",
+          "definition": "CREATE INDEX orders_created_at_idx ON public.orders USING btree (created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "orders_customer_id_created_at_idx",
+          "definition": "CREATE INDEX orders_customer_id_created_at_idx ON public.orders USING btree (customer_id, created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "customer_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "orders_paid_at_idx",
+          "definition": "CREATE INDEX orders_paid_at_idx ON public.orders USING btree (paid_at DESC) WHERE (paid_at IS NOT NULL)",
+          "global_unique": false,
+          "fields": [
+            "paid_at"
+          ]
+        },
+        {
+          "name": "orders_refunded_at_idx",
+          "definition": "CREATE INDEX orders_refunded_at_idx ON public.orders USING btree (refunded_at) WHERE (refunded_at IS NOT NULL)",
+          "global_unique": false,
+          "fields": [
+            "refunded_at"
+          ]
+        },
+        {
+          "name": "orders_shift_id_idx",
+          "definition": "CREATE INDEX orders_shift_id_idx ON public.orders USING btree (shift_id)",
+          "global_unique": false,
+          "fields": [
+            "shift_id"
+          ]
+        },
+        {
+          "name": "orders_state_created_at_idx",
+          "definition": "CREATE INDEX orders_state_created_at_idx ON public.orders USING btree (state, created_at) WHERE (state <> ALL (ARRAY['served'::text, 'cancelled'::text]))",
+          "global_unique": false,
+          "fields": [
+            "state",
+            "created_at"
+          ]
+        },
+        {
+          "name": "orders_table_id_idx",
+          "definition": "CREATE INDEX orders_table_id_idx ON public.orders USING btree (table_id) WHERE (state <> 'cancelled'::text)",
+          "global_unique": false,
+          "fields": [
+            "table_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "payments",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "shift_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "method",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "amount",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "tendered",
+          "type": "bigint",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "payments_actor_id_fkey",
+          "kind": "f",
+          "fields": [
+            "actor_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (actor_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "payments_external_id_key",
+          "kind": "u",
+          "fields": [
+            "external_id"
+          ],
+          "definition": "UNIQUE (external_id)"
+        },
+        {
+          "name": "payments_method_check",
+          "kind": "c",
+          "fields": [
+            "method"
+          ],
+          "definition": "CHECK ((method = ANY (ARRAY['cash'::text, 'transfer'::text, 'card'::text])))"
+        },
+        {
+          "name": "payments_order_id_fkey",
+          "kind": "f",
+          "fields": [
+            "order_id"
+          ],
+          "ref": "orders",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "payments_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "payments_shift_id_fkey",
+          "kind": "f",
+          "fields": [
+            "shift_id"
+          ],
+          "ref": "shifts",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (shift_id) REFERENCES shifts(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "payments_created_at_idx",
+          "definition": "CREATE INDEX payments_created_at_idx ON public.payments USING btree (created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "payments_order_id_idx",
+          "definition": "CREATE INDEX payments_order_id_idx ON public.payments USING btree (order_id)",
+          "global_unique": false,
+          "fields": [
+            "order_id"
+          ]
+        },
+        {
+          "name": "payments_shift_id_idx",
+          "definition": "CREATE INDEX payments_shift_id_idx ON public.payments USING btree (shift_id)",
+          "global_unique": false,
+          "fields": [
+            "shift_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "payouts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "number",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "a",
+          "default": null
+        },
+        {
+          "name": "staff_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "staff_name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "period_start",
+          "type": "date",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "period_end",
+          "type": "date",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "minutes",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "wages",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "adjustment",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "total",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "entry_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "payouts_check",
+          "kind": "c",
+          "fields": [
+            "period_end",
+            "period_start"
+          ],
+          "definition": "CHECK ((period_end >= period_start))"
+        },
+        {
+          "name": "payouts_check1",
+          "kind": "c",
+          "fields": [
+            "total",
+            "wages",
+            "adjustment"
+          ],
+          "definition": "CHECK (((total = (wages + adjustment)) AND (total > 0)))"
+        },
+        {
+          "name": "payouts_created_by_fkey",
+          "kind": "f",
+          "fields": [
+            "created_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (created_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "payouts_entry_id_fkey",
+          "kind": "f",
+          "fields": [
+            "entry_id"
+          ],
+          "ref": "entries",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (entry_id) REFERENCES entries(id)"
+        },
+        {
+          "name": "payouts_entry_id_key",
+          "kind": "u",
+          "fields": [
+            "entry_id"
+          ],
+          "definition": "UNIQUE (entry_id)"
+        },
+        {
+          "name": "payouts_minutes_check",
+          "kind": "c",
+          "fields": [
+            "minutes"
+          ],
+          "definition": "CHECK ((minutes >= 0))"
+        },
+        {
+          "name": "payouts_number_key",
+          "kind": "u",
+          "fields": [
+            "number"
+          ],
+          "definition": "UNIQUE (number)"
+        },
+        {
+          "name": "payouts_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "payouts_staff_id_fkey",
+          "kind": "f",
+          "fields": [
+            "staff_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (staff_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "payouts_wages_check",
+          "kind": "c",
+          "fields": [
+            "wages"
+          ],
+          "definition": "CHECK ((wages >= 0))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "payouts_by_staff",
+          "definition": "CREATE INDEX payouts_by_staff ON public.payouts USING btree (staff_id, paid_at)",
+          "global_unique": false,
+          "fields": [
+            "staff_id",
+            "paid_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "photos",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "data",
+          "type": "bytea",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "photos_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "point_entries",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "delta",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "point_entries_customer_id_fkey",
+          "kind": "f",
+          "fields": [
+            "customer_id"
+          ],
+          "ref": "customers",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (customer_id) REFERENCES customers(id)"
+        },
+        {
+          "name": "point_entries_order_id_fkey",
+          "kind": "f",
+          "fields": [
+            "order_id"
+          ],
+          "ref": "orders",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "point_entries_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "point_entries_customer_id_created_at_idx",
+          "definition": "CREATE INDEX point_entries_customer_id_created_at_idx ON public.point_entries USING btree (customer_id, created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "customer_id",
+            "created_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "products",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "price",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "photo",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "variants",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false,
+          "identity": "d",
+          "default": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "products_name_key",
+          "kind": "u",
+          "fields": [
+            "name"
+          ],
+          "definition": "UNIQUE (name)"
+        },
+        {
+          "name": "products_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "products_price_check",
+          "kind": "c",
+          "fields": [
+            "price"
+          ],
+          "definition": "CHECK ((price > 0))"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "promotions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "value",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "min_total",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "max_discount",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "quota",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "uses",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "promotions_check",
+          "kind": "c",
+          "fields": [
+            "value",
+            "kind"
+          ],
+          "definition": "CHECK (((value > 0) AND ((kind <> 'percent'::text) OR (value <= 100))))"
+        },
+        {
+          "name": "promotions_check1",
+          "kind": "c",
+          "fields": [
+            "ends_on",
+            "starts_on"
+          ],
+          "definition": "CHECK ((ends_on >= starts_on))"
+        },
+        {
+          "name": "promotions_code_key",
+          "kind": "u",
+          "fields": [
+            "code"
+          ],
+          "definition": "UNIQUE (code)"
+        },
+        {
+          "name": "promotions_kind_check",
+          "kind": "c",
+          "fields": [
+            "kind"
+          ],
+          "definition": "CHECK ((kind = ANY (ARRAY['amount'::text, 'percent'::text])))"
+        },
+        {
+          "name": "promotions_max_discount_check",
+          "kind": "c",
+          "fields": [
+            "max_discount"
+          ],
+          "definition": "CHECK ((max_discount >= 0))"
+        },
+        {
+          "name": "promotions_min_total_check",
+          "kind": "c",
+          "fields": [
+            "min_total"
+          ],
+          "definition": "CHECK ((min_total >= 0))"
+        },
+        {
+          "name": "promotions_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "promotions_quota_check",
+          "kind": "c",
+          "fields": [
+            "quota"
+          ],
+          "definition": "CHECK ((quota >= 0))"
+        },
+        {
+          "name": "promotions_uses_check",
+          "kind": "c",
+          "fields": [
+            "uses"
+          ],
+          "definition": "CHECK ((uses >= 0))"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "purchases",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "number",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "a",
+          "default": null
+        },
+        {
+          "name": "supplier_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "lines",
+          "type": "jsonb",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "total",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "due_on",
+          "type": "date",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "estimated",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        },
+        {
+          "name": "suggested_by_shift",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "invoice_ref",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "invoice_day",
+          "type": "date",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "invoice_total",
+          "type": "bigint",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "estimate_is_a_draft",
+          "kind": "c",
+          "fields": [
+            "estimated",
+            "state"
+          ],
+          "definition": "CHECK (((NOT estimated) OR (state <> 'received'::text)))"
+        },
+        {
+          "name": "invoice_gross_total",
+          "kind": "c",
+          "fields": [
+            "invoice_ref",
+            "invoice_day",
+            "invoice_total",
+            "total"
+          ],
+          "definition": "CHECK ((((invoice_ref IS NULL) AND (invoice_day IS NULL) AND (invoice_total IS NULL)) OR ((invoice_ref IS NOT NULL) AND (invoice_day IS NOT NULL) AND (invoice_total IS NOT NULL) AND (invoice_total = total))))"
+        },
+        {
+          "name": "purchases_created_by_fkey",
+          "kind": "f",
+          "fields": [
+            "created_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (created_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "purchases_lines_check",
+          "kind": "c",
+          "fields": [
+            "lines"
+          ],
+          "definition": "CHECK ((jsonb_array_length(lines) > 0))"
+        },
+        {
+          "name": "purchases_number_key",
+          "kind": "u",
+          "fields": [
+            "number"
+          ],
+          "definition": "UNIQUE (number)"
+        },
+        {
+          "name": "purchases_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "purchases_state_check",
+          "kind": "c",
+          "fields": [
+            "state"
+          ],
+          "definition": "CHECK ((state = ANY (ARRAY['draft'::text, 'received'::text, 'cancelled'::text])))"
+        },
+        {
+          "name": "purchases_suggested_by_shift_fkey",
+          "kind": "f",
+          "fields": [
+            "suggested_by_shift"
+          ],
+          "ref": "shifts",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (suggested_by_shift) REFERENCES shifts(id)"
+        },
+        {
+          "name": "purchases_supplier_id_fkey",
+          "kind": "f",
+          "fields": [
+            "supplier_id"
+          ],
+          "ref": "suppliers",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (supplier_id) REFERENCES suppliers(id)"
+        },
+        {
+          "name": "purchases_total_check",
+          "kind": "c",
+          "fields": [
+            "total"
+          ],
+          "definition": "CHECK ((total >= 0))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "one_purchase_per_invoice",
+          "definition": "CREATE UNIQUE INDEX one_purchase_per_invoice ON public.purchases USING btree (invoice_ref) WHERE ((invoice_ref IS NOT NULL) AND (state <> 'cancelled'::text))",
+          "global_unique": false,
+          "fields": [
+            "invoice_ref"
+          ]
+        },
+        {
+          "name": "open_purchases",
+          "definition": "CREATE INDEX open_purchases ON public.purchases USING btree (state) WHERE (state = 'draft'::text)",
+          "global_unique": false,
+          "fields": [
+            "state"
+          ]
+        },
+        {
+          "name": "purchases_created_at_idx",
+          "definition": "CREATE INDEX purchases_created_at_idx ON public.purchases USING btree (created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "purchases_due_on_idx",
+          "definition": "CREATE INDEX purchases_due_on_idx ON public.purchases USING btree (due_on) WHERE (paid_at IS NULL)",
+          "global_unique": false,
+          "fields": [
+            "due_on"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recipes",
+      "columns": [
+        {
+          "name": "product_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "ingredient_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "recipes_ingredient_id_fkey",
+          "kind": "f",
+          "fields": [
+            "ingredient_id"
+          ],
+          "ref": "ingredients",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (ingredient_id) REFERENCES ingredients(id)"
+        },
+        {
+          "name": "recipes_pkey",
+          "kind": "p",
+          "fields": [
+            "product_id",
+            "ingredient_id"
+          ],
+          "definition": "PRIMARY KEY (product_id, ingredient_id)"
+        },
+        {
+          "name": "recipes_product_id_fkey",
+          "kind": "f",
+          "fields": [
+            "product_id"
+          ],
+          "ref": "products",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (product_id) REFERENCES products(id)"
+        },
+        {
+          "name": "recipes_quantity_check",
+          "kind": "c",
+          "fields": [
+            "quantity"
+          ],
+          "definition": "CHECK ((quantity > (0)::numeric))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "recipes_ingredient_id_idx",
+          "definition": "CREATE INDEX recipes_ingredient_id_idx ON public.recipes USING btree (ingredient_id)",
+          "global_unique": false,
+          "fields": [
+            "ingredient_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "reservations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "table_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "guests",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "'booked'::text"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "guest_token",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "online",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "reservations_check",
+          "kind": "c",
+          "fields": [
+            "ends_at",
+            "starts_at"
+          ],
+          "definition": "CHECK ((ends_at > starts_at))"
+        },
+        {
+          "name": "reservations_created_by_fkey",
+          "kind": "f",
+          "fields": [
+            "created_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (created_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "reservations_guest_token_key",
+          "kind": "u",
+          "fields": [
+            "guest_token"
+          ],
+          "definition": "UNIQUE (guest_token)"
+        },
+        {
+          "name": "reservations_guests_check",
+          "kind": "c",
+          "fields": [
+            "guests"
+          ],
+          "definition": "CHECK ((guests > 0))"
+        },
+        {
+          "name": "reservations_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "reservations_state_check",
+          "kind": "c",
+          "fields": [
+            "state"
+          ],
+          "definition": "CHECK ((state = ANY (ARRAY['booked'::text, 'arrived'::text, 'cancelled'::text, 'done'::text, 'missed'::text])))"
+        },
+        {
+          "name": "reservations_table_id_fkey",
+          "kind": "f",
+          "fields": [
+            "table_id"
+          ],
+          "ref": "cafe_tables",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (table_id) REFERENCES cafe_tables(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "reservations_starts_at_idx",
+          "definition": "CREATE INDEX reservations_starts_at_idx ON public.reservations USING btree (starts_at)",
+          "global_unique": false,
+          "fields": [
+            "starts_at"
+          ]
+        },
+        {
+          "name": "reservations_table_id_starts_at_idx",
+          "definition": "CREATE INDEX reservations_table_id_starts_at_idx ON public.reservations USING btree (table_id, starts_at)",
+          "global_unique": false,
+          "fields": [
+            "table_id",
+            "starts_at"
+          ]
+        },
+        {
+          "name": "reservations_usable",
+          "definition": "CREATE INDEX reservations_usable ON public.reservations USING btree (table_id, starts_at, ends_at) WHERE (state = ANY (ARRAY['booked'::text, 'arrived'::text]))",
+          "global_unique": false,
+          "fields": [
+            "table_id",
+            "starts_at",
+            "ends_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "routine_checks",
+      "columns": [
+        {
+          "name": "routine_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "shift_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "checked_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "routine_checks_actor_id_fkey",
+          "kind": "f",
+          "fields": [
+            "actor_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (actor_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "routine_checks_pkey",
+          "kind": "p",
+          "fields": [
+            "routine_id",
+            "shift_id"
+          ],
+          "definition": "PRIMARY KEY (routine_id, shift_id)"
+        },
+        {
+          "name": "routine_checks_routine_id_fkey",
+          "kind": "f",
+          "fields": [
+            "routine_id"
+          ],
+          "ref": "routines",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (routine_id) REFERENCES routines(id)"
+        },
+        {
+          "name": "routine_checks_shift_id_fkey",
+          "kind": "f",
+          "fields": [
+            "shift_id"
+          ],
+          "ref": "shifts",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (shift_id) REFERENCES shifts(id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "routines",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "period",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "routines_period_check",
+          "kind": "c",
+          "fields": [
+            "period"
+          ],
+          "definition": "CHECK ((period = ANY (ARRAY['open'::text, 'mid'::text, 'close'::text])))"
+        },
+        {
+          "name": "routines_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "schedules",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "staff_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "schedules_check",
+          "kind": "c",
+          "fields": [
+            "ends_at",
+            "starts_at"
+          ],
+          "definition": "CHECK ((ends_at > starts_at))"
+        },
+        {
+          "name": "schedules_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "schedules_staff_id_fkey",
+          "kind": "f",
+          "fields": [
+            "staff_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (staff_id) REFERENCES staff(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "schedules_staff_id_starts_at_idx",
+          "definition": "CREATE INDEX schedules_staff_id_starts_at_idx ON public.schedules USING btree (staff_id, starts_at)",
+          "global_unique": false,
+          "fields": [
+            "staff_id",
+            "starts_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "schema_migrations",
+      "columns": [
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "checksum",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "applied_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "schema_migrations_pkey",
+          "kind": "p",
+          "fields": [
+            "name"
+          ],
+          "definition": "PRIMARY KEY (name)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "service_requests",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "resolved_by",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "service_requests_check",
+          "kind": "c",
+          "fields": [
+            "resolved_by",
+            "resolved_at"
+          ],
+          "definition": "CHECK (((resolved_by IS NULL) OR (resolved_at IS NOT NULL)))"
+        },
+        {
+          "name": "service_requests_kind_check",
+          "kind": "c",
+          "fields": [
+            "kind"
+          ],
+          "definition": "CHECK ((kind = ANY (ARRAY['help'::text, 'bill'::text])))"
+        },
+        {
+          "name": "service_requests_order_id_fkey",
+          "kind": "f",
+          "fields": [
+            "order_id"
+          ],
+          "ref": "orders",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "service_requests_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "service_requests_resolved_by_fkey",
+          "kind": "f",
+          "fields": [
+            "resolved_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (resolved_by) REFERENCES staff(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "one_open_call_per_kind",
+          "definition": "CREATE UNIQUE INDEX one_open_call_per_kind ON public.service_requests USING btree (order_id, kind) WHERE (resolved_at IS NULL)",
+          "global_unique": false,
+          "fields": [
+            "order_id",
+            "kind"
+          ]
+        },
+        {
+          "name": "service_request_history",
+          "definition": "CREATE INDEX service_request_history ON public.service_requests USING btree (order_id, created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "order_id",
+            "created_at"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sessions",
+      "columns": [
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "staff_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sessions_pkey",
+          "kind": "p",
+          "fields": [
+            "digest"
+          ],
+          "definition": "PRIMARY KEY (digest)"
+        },
+        {
+          "name": "sessions_staff_id_fkey",
+          "kind": "f",
+          "fields": [
+            "staff_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (staff_id) REFERENCES staff(id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sessions_expires_at_idx",
+          "definition": "CREATE INDEX sessions_expires_at_idx ON public.sessions USING btree (expires_at)",
+          "global_unique": false,
+          "fields": [
+            "expires_at"
+          ]
+        },
+        {
+          "name": "sessions_staff_id_idx",
+          "definition": "CREATE INDEX sessions_staff_id_idx ON public.sessions USING btree (staff_id)",
+          "global_unique": false,
+          "fields": [
+            "staff_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shifts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "opened_by",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "opened_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "opening_cash",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "closed_by",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "expected_cash",
+          "type": "bigint",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "counted_cash",
+          "type": "bigint",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "shifts_check",
+          "kind": "c",
+          "fields": [
+            "closed_at",
+            "counted_cash"
+          ],
+          "definition": "CHECK (((closed_at IS NULL) = (counted_cash IS NULL)))"
+        },
+        {
+          "name": "shifts_closed_by_fkey",
+          "kind": "f",
+          "fields": [
+            "closed_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (closed_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "shifts_counted_cash_check",
+          "kind": "c",
+          "fields": [
+            "counted_cash"
+          ],
+          "definition": "CHECK ((counted_cash >= 0))"
+        },
+        {
+          "name": "shifts_opened_by_fkey",
+          "kind": "f",
+          "fields": [
+            "opened_by"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (opened_by) REFERENCES staff(id)"
+        },
+        {
+          "name": "shifts_opening_cash_check",
+          "kind": "c",
+          "fields": [
+            "opening_cash"
+          ],
+          "definition": "CHECK ((opening_cash >= 0))"
+        },
+        {
+          "name": "shifts_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "shifts_opened_at_idx",
+          "definition": "CREATE INDEX shifts_opened_at_idx ON public.shifts USING btree (opened_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "opened_at"
+          ]
+        },
+        {
+          "name": "single_drawer",
+          "definition": "CREATE UNIQUE INDEX single_drawer ON public.shifts USING btree ((true)) WHERE (closed_at IS NULL)",
+          "global_unique": false,
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "shop",
+      "columns": [
+        {
+          "name": "id",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "'Mộc Café'::text"
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "tax_code",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "footer",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "'Cảm ơn bạn, hẹn gặp lại!'::text"
+        },
+        {
+          "name": "earn_every",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "10000"
+        },
+        {
+          "name": "point_value",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "500"
+        },
+        {
+          "name": "qr_mode",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "'review'::text"
+        },
+        {
+          "name": "bank_bin",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "bank_account",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "bank_owner",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "low_days",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "3"
+        },
+        {
+          "name": "print_kitchen",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        },
+        {
+          "name": "print_receipt",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        },
+        {
+          "name": "invoice_enabled",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "auto_restock",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        },
+        {
+          "name": "booking_enabled",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "false"
+        },
+        {
+          "name": "booking_open",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "420"
+        },
+        {
+          "name": "booking_close",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "1320"
+        },
+        {
+          "name": "booking_duration",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "90"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "booking_window",
+          "kind": "c",
+          "fields": [
+            "booking_open",
+            "booking_close",
+            "booking_duration"
+          ],
+          "definition": "CHECK ((((booking_open >= 0) AND (booking_open <= 1410)) AND ((booking_close >= 30) AND (booking_close <= 1440)) AND ((booking_duration >= 30) AND (booking_duration <= 240)) AND ((booking_close - booking_open) >= booking_duration)))"
+        },
+        {
+          "name": "shop_earn_every_check",
+          "kind": "c",
+          "fields": [
+            "earn_every"
+          ],
+          "definition": "CHECK ((earn_every >= 1000))"
+        },
+        {
+          "name": "shop_id_check",
+          "kind": "c",
+          "fields": [
+            "id"
+          ],
+          "definition": "CHECK (id)"
+        },
+        {
+          "name": "shop_low_days_check",
+          "kind": "c",
+          "fields": [
+            "low_days"
+          ],
+          "definition": "CHECK (((low_days >= 1) AND (low_days <= 30)))"
+        },
+        {
+          "name": "shop_mode_check",
+          "kind": "c",
+          "fields": [
+            "mode"
+          ],
+          "definition": "CHECK ((mode = ANY (ARRAY['live'::text, 'demo'::text, 'test'::text])))"
+        },
+        {
+          "name": "shop_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "shop_point_value_check",
+          "kind": "c",
+          "fields": [
+            "point_value"
+          ],
+          "definition": "CHECK ((point_value >= 0))"
+        },
+        {
+          "name": "shop_qr_mode_check",
+          "kind": "c",
+          "fields": [
+            "qr_mode"
+          ],
+          "definition": "CHECK ((qr_mode = ANY (ARRAY['off'::text, 'review'::text, 'auto'::text])))"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "staff",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "username",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "password_hash",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "hourly_rate",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": "0"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        },
+        {
+          "name": "must_change",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "email_verified_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "email_challenge",
+          "type": "jsonb",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "invitation",
+          "type": "jsonb",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "staff_email_normalized",
+          "kind": "c",
+          "fields": [
+            "email"
+          ],
+          "definition": "CHECK (((email IS NULL) OR ((email = lower(btrim(email))) AND (length(email) <= 254))))"
+        },
+        {
+          "name": "staff_hourly_rate_check",
+          "kind": "c",
+          "fields": [
+            "hourly_rate"
+          ],
+          "definition": "CHECK ((hourly_rate >= 0))"
+        },
+        {
+          "name": "staff_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "staff_role_check",
+          "kind": "c",
+          "fields": [
+            "role"
+          ],
+          "definition": "CHECK ((role = ANY (ARRAY['owner'::text, 'manager'::text, 'cashier'::text, 'barista'::text, 'server'::text])))"
+        },
+        {
+          "name": "staff_username_key",
+          "kind": "u",
+          "fields": [
+            "username"
+          ],
+          "definition": "UNIQUE (username)"
+        },
+        {
+          "name": "staff_verified_address",
+          "kind": "c",
+          "fields": [
+            "email_verified_at",
+            "email"
+          ],
+          "definition": "CHECK (((email_verified_at IS NULL) OR (email IS NOT NULL)))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "staff_email",
+          "definition": "CREATE UNIQUE INDEX staff_email ON public.staff USING btree (email) WHERE (email IS NOT NULL)",
+          "global_unique": false,
+          "fields": [
+            "email"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stock_moves",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "a",
+          "default": null
+        },
+        {
+          "name": "ingredient_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "qty",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "cost",
+          "type": "bigint",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "identity": "",
+          "default": "now()"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "stock_moves_actor_id_fkey",
+          "kind": "f",
+          "fields": [
+            "actor_id"
+          ],
+          "ref": "staff",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (actor_id) REFERENCES staff(id)"
+        },
+        {
+          "name": "stock_moves_ingredient_id_fkey",
+          "kind": "f",
+          "fields": [
+            "ingredient_id"
+          ],
+          "ref": "ingredients",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (ingredient_id) REFERENCES ingredients(id)"
+        },
+        {
+          "name": "stock_moves_kind_check",
+          "kind": "c",
+          "fields": [
+            "kind"
+          ],
+          "definition": "CHECK ((kind = ANY (ARRAY['purchase'::text, 'count'::text, 'sale'::text, 'return'::text, 'waste'::text, 'opening'::text])))"
+        },
+        {
+          "name": "stock_moves_lot_id_fkey",
+          "kind": "f",
+          "fields": [
+            "lot_id"
+          ],
+          "ref": "lots",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (lot_id) REFERENCES lots(id)"
+        },
+        {
+          "name": "stock_moves_order_id_fkey",
+          "kind": "f",
+          "fields": [
+            "order_id"
+          ],
+          "ref": "orders",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (order_id) REFERENCES orders(id)"
+        },
+        {
+          "name": "stock_moves_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "stock_moves_qty_check",
+          "kind": "c",
+          "fields": [
+            "qty"
+          ],
+          "definition": "CHECK ((qty <> (0)::numeric))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "stock_moves_created_at_idx",
+          "definition": "CREATE INDEX stock_moves_created_at_idx ON public.stock_moves USING btree (created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "stock_moves_ingredient_id_created_at_idx",
+          "definition": "CREATE INDEX stock_moves_ingredient_id_created_at_idx ON public.stock_moves USING btree (ingredient_id, created_at DESC)",
+          "global_unique": false,
+          "fields": [
+            "ingredient_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "stock_moves_order_id_idx",
+          "definition": "CREATE INDEX stock_moves_order_id_idx ON public.stock_moves USING btree (order_id) WHERE (order_id IS NOT NULL)",
+          "global_unique": false,
+          "fields": [
+            "order_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "suppliers",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": "''::text"
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false,
+          "identity": "",
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        {
+          "name": "suppliers_name_key",
+          "kind": "u",
+          "fields": [
+            "name"
+          ],
+          "definition": "UNIQUE (name)"
+        },
+        {
+          "name": "suppliers_pkey",
+          "kind": "p",
+          "fields": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "toppings",
+      "columns": [
+        {
+          "name": "product_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "extra",
+          "type": "integer",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "ingredient_id",
+          "type": "uuid",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(15,3)",
+          "nullable": false,
+          "identity": "",
+          "default": null
+        }
+      ],
+      "constraints": [
+        {
+          "name": "toppings_extra_check",
+          "kind": "c",
+          "fields": [
+            "extra"
+          ],
+          "definition": "CHECK ((extra >= 0))"
+        },
+        {
+          "name": "toppings_ingredient_id_fkey",
+          "kind": "f",
+          "fields": [
+            "ingredient_id"
+          ],
+          "ref": "ingredients",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (ingredient_id) REFERENCES ingredients(id)"
+        },
+        {
+          "name": "toppings_pkey",
+          "kind": "p",
+          "fields": [
+            "product_id",
+            "name"
+          ],
+          "definition": "PRIMARY KEY (product_id, name)"
+        },
+        {
+          "name": "toppings_product_id_fkey",
+          "kind": "f",
+          "fields": [
+            "product_id"
+          ],
+          "ref": "products",
+          "targets": [
+            "id"
+          ],
+          "definition": "FOREIGN KEY (product_id) REFERENCES products(id)"
+        },
+        {
+          "name": "toppings_quantity_check",
+          "kind": "c",
+          "fields": [
+            "quantity"
+          ],
+          "definition": "CHECK ((quantity > (0)::numeric))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "toppings_ingredient_id_idx",
+          "definition": "CREATE INDEX toppings_ingredient_id_idx ON public.toppings USING btree (ingredient_id)",
+          "global_unique": false,
+          "fields": [
+            "ingredient_id"
+          ]
+        }
+      ]
+    }
+  ]
+}

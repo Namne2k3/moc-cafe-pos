@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.sql text eol=lf
+*.png binary
+*.webp binary
+*.ttf binary
+*.woff2 binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

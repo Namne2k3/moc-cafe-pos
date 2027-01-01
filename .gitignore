@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.local/
+*.log
+tmp/
+backups/
+*.sql.gz
+*.dump
+playwright-report/
+test-results/
+coverage/
+.DS_Store
+.idea/
+*.tsbuildinfo

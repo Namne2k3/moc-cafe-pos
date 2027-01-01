@@ -1,0 +1,597 @@
+Project MocCafe {
+  database_type: 'PostgreSQL'
+  Note: 'Mộc Café · public · Migration 013 · Quan hệ theo khóa ngoại PostgreSQL'
+}
+
+Table promotions [headercolor: #7148a1] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "code" text [not null, unique]
+  "kind" text [not null]
+  "value" integer [not null]
+  "min_total" integer [not null, default: `0`]
+  "max_discount" integer [not null, default: `0`]
+  "starts_on" date [not null]
+  "ends_on" date [not null]
+  "quota" integer [not null, default: `0`]
+  "uses" integer [not null, default: `0`]
+  "active" boolean [not null, default: `true`]
+  Note: 'Mã ưu đãi'
+}
+
+Table customers [headercolor: #7148a1] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null]
+  "phone" text [not null, unique]
+  "birthday" date [null]
+  "note" text [not null, default: `''::text`]
+  "points" integer [not null, default: `0`]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Thành viên'
+}
+
+Table point_entries [headercolor: #7148a1] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "customer_id" uuid [not null]
+  "order_id" uuid [null]
+  "delta" integer [not null]
+  "reason" text [not null]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Biến động điểm'
+}
+
+Table cafe_tables [headercolor: #07684f] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null, unique]
+  "area" text [not null]
+  "seats" integer [not null]
+  "token" uuid [not null, unique, default: `gen_random_uuid()`]
+  "active" boolean [not null, default: `true`]
+  Note: 'Bàn tại quán'
+}
+
+Table reservations [headercolor: #07684f] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "table_id" uuid [not null]
+  "name" text [not null]
+  "phone" text [not null]
+  "guests" integer [not null]
+  "starts_at" timestamptz [not null]
+  "ends_at" timestamptz [not null]
+  "note" text [not null, default: `''::text`]
+  "state" text [not null, default: `'booked'::text`]
+  "created_by" uuid [null]
+  "guest_token" uuid [null, unique]
+  "online" boolean [not null, default: `false`]
+  Note: 'Lịch đặt bàn'
+}
+
+Table service_requests [headercolor: #07684f] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "order_id" uuid [not null]
+  "kind" text [not null]
+  "created_at" timestamptz [not null, default: `now()`]
+  "resolved_at" timestamptz [null]
+  "resolved_by" uuid [null]
+  Note: 'Yêu cầu của khách'
+}
+
+Table orders [headercolor: #07684f] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "number" bigint [not null, unique, increment]
+  "reference" text [not null, unique]
+  "tracking" uuid [not null, unique, default: `gen_random_uuid()`]
+  "shift_id" uuid [not null]
+  "source" text [not null]
+  "service" text [not null]
+  "table_id" uuid [null]
+  "table_name" text [not null, default: `''::text`]
+  "created_by" uuid [null]
+  "customer_id" uuid [null]
+  "guest" text [not null, default: `''::text`]
+  "note" text [not null, default: `''::text`]
+  "items" jsonb [not null]
+  "needs" jsonb [not null, default: `'[]'::jsonb`]
+  "subtotal" integer [not null]
+  "promo_id" uuid [null]
+  "promo_code" text [not null, default: `''::text`]
+  "discount" integer [not null, default: `0`]
+  "points_used" integer [not null, default: `0`]
+  "points_earned" integer [not null, default: `0`]
+  "total" integer [not null]
+  "cost" bigint [not null, default: `0`]
+  "state" text [not null]
+  "payment" text [not null, default: `'unpaid'::text`]
+  "created_at" timestamptz [not null, default: `now()`]
+  "accepted_at" timestamptz [null]
+  "started_at" timestamptz [null]
+  "ready_at" timestamptz [null]
+  "served_at" timestamptz [null]
+  "paid_at" timestamptz [null]
+  "refunded_at" timestamptz [null]
+  "cancelled_at" timestamptz [null]
+  "reason" text [not null, default: `''::text`]
+  "stock_returned" boolean [not null, default: `false`]
+  "buyer" jsonb [null]
+  Note: 'Đơn bán hàng'
+}
+
+Table jobs [headercolor: #165993] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "kind" text [not null]
+  "order_id" uuid [not null]
+  "payload" jsonb [not null]
+  "state" text [not null, default: `'pending'::text`]
+  "attempts" integer [not null, default: `0`]
+  "next_at" timestamptz [not null, default: `now()`]
+  "error" text [not null, default: `''::text`]
+  "remote_id" text [null]
+  "lookup_url" text [null]
+  "created_at" timestamptz [not null, default: `now()`]
+  "completed_at" timestamptz [null]
+  "tracking" text [null]
+  "checks" integer [not null, default: `0`]
+  "destination" text [null]
+  "lease" uuid [null]
+  indexes {
+    (kind, order_id) [unique]
+  }
+  Note: 'Hàng đợi in và hóa đơn'
+}
+
+Table payments [headercolor: #165993] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "order_id" uuid [not null]
+  "shift_id" uuid [not null]
+  "actor_id" uuid [null]
+  "method" text [not null]
+  "amount" bigint [not null]
+  "tendered" bigint [null]
+  "external_id" text [null, unique]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Thu và hoàn tiền'
+}
+
+Table bank_events [headercolor: #165993] {
+  "external_id" text [pk, not null]
+  "amount" bigint [not null]
+  "reference" text [null]
+  "order_id" uuid [null]
+  "state" text [not null]
+  "note" text [not null, default: `''::text`]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Giao dịch ngân hàng'
+}
+
+Table shifts [headercolor: #126a80] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "opened_by" uuid [not null]
+  "opened_at" timestamptz [not null, default: `now()`]
+  "opening_cash" bigint [not null]
+  "closed_by" uuid [null]
+  "closed_at" timestamptz [null]
+  "expected_cash" bigint [null]
+  "counted_cash" bigint [null]
+  "note" text [not null, default: `''::text`]
+  Note: 'Ca bán hàng'
+}
+
+Table routines [headercolor: #126a80] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null]
+  "period" text [not null]
+  "active" boolean [not null, default: `true`]
+  Note: 'Việc theo ca'
+}
+
+Table routine_checks [headercolor: #126a80] {
+  "routine_id" uuid [not null]
+  "shift_id" uuid [not null]
+  "actor_id" uuid [not null]
+  "checked_at" timestamptz [not null, default: `now()`]
+  indexes {
+    (routine_id, shift_id) [pk]
+  }
+  Note: 'Xác nhận việc trong ca'
+}
+
+Table staff [headercolor: #9d3f67] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null]
+  "username" text [not null, unique]
+  "password_hash" text [not null]
+  "role" text [not null]
+  "hourly_rate" integer [not null, default: `0`]
+  "active" boolean [not null, default: `true`]
+  "must_change" boolean [not null, default: `true`]
+  "created_at" timestamptz [not null, default: `now()`]
+  "email" text [null]
+  "email_verified_at" timestamptz [null]
+  "email_challenge" jsonb [null]
+  "invitation" jsonb [null]
+  Note: 'Tài khoản nhân viên'
+}
+
+Table sessions [headercolor: #9d3f67] {
+  "digest" text [pk, not null]
+  "staff_id" uuid [not null]
+  "expires_at" timestamptz [not null]
+  Note: 'Phiên đăng nhập'
+}
+
+Table schedules [headercolor: #9d3f67] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "staff_id" uuid [not null]
+  "starts_at" timestamptz [not null]
+  "ends_at" timestamptz [not null]
+  "note" text [not null, default: `''::text`]
+  "cancelled" boolean [not null, default: `false`]
+  Note: 'Lịch làm việc'
+}
+
+Table audit [headercolor: #9d3f67] {
+  "id" bigint [pk, not null, increment]
+  "actor_id" uuid [null]
+  "actor_name" text [not null]
+  "action" text [not null]
+  "entity" text [not null, default: `''::text`]
+  "detail" jsonb [not null, default: `'{}'::jsonb`]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Nhật ký thao tác'
+}
+
+Table attendance [headercolor: #9d3f67] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "staff_id" uuid [not null]
+  "hourly_rate" integer [not null]
+  "clock_in" timestamptz [not null, default: `now()`]
+  "clock_out" timestamptz [null]
+  "note" text [not null, default: `''::text`]
+  "payout_id" uuid [null]
+  Note: 'Chấm công'
+}
+
+Table payouts [headercolor: #9d3f67] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "number" bigint [not null, unique, increment]
+  "staff_id" uuid [not null]
+  "staff_name" text [not null]
+  "period_start" date [not null]
+  "period_end" date [not null]
+  "minutes" integer [not null]
+  "wages" bigint [not null]
+  "adjustment" bigint [not null, default: `0`]
+  "total" bigint [not null]
+  "note" text [not null, default: `''::text`]
+  "entry_id" uuid [not null, unique]
+  "created_by" uuid [not null]
+  "paid_at" timestamptz [not null, default: `now()`]
+  Note: 'Phiếu lương'
+}
+
+Table stock_moves [headercolor: #94551a] {
+  "id" bigint [pk, not null, increment]
+  "ingredient_id" uuid [not null]
+  "lot_id" uuid [not null]
+  "order_id" uuid [null]
+  "actor_id" uuid [null]
+  "kind" text [not null]
+  "qty" numeric(15,3) [not null]
+  "cost" bigint [not null]
+  "note" text [not null, default: `''::text`]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Biến động kho'
+}
+
+Table lots [headercolor: #94551a] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "ingredient_id" uuid [not null]
+  "purchase_id" uuid [null]
+  "received_at" timestamptz [not null, default: `now()`]
+  "expires_on" date [null]
+  "initial_qty" numeric(15,3) [not null]
+  "qty" numeric(15,3) [not null]
+  "initial_cost" bigint [not null]
+  "cost" bigint [not null]
+  Note: 'Lô nguyên liệu'
+}
+
+Table suppliers [headercolor: #94551a] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null, unique]
+  "phone" text [not null, default: `''::text`]
+  "note" text [not null, default: `''::text`]
+  "active" boolean [not null, default: `true`]
+  Note: 'Nhà cung cấp'
+}
+
+Table purchases [headercolor: #94551a] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "number" bigint [not null, unique, increment]
+  "supplier_id" uuid [null]
+  "state" text [not null]
+  "lines" jsonb [not null]
+  "total" bigint [not null]
+  "due_on" date [null]
+  "note" text [not null, default: `''::text`]
+  "created_by" uuid [not null]
+  "created_at" timestamptz [not null, default: `now()`]
+  "received_at" timestamptz [null]
+  "paid_at" timestamptz [null]
+  "estimated" boolean [not null, default: `false`]
+  "suggested_by_shift" uuid [null]
+  "invoice_ref" text [null]
+  "invoice_day" date [null]
+  "invoice_total" bigint [null]
+  Note: 'Phiếu mua hàng'
+}
+
+Table ingredients [headercolor: #94551a] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null, unique]
+  "unit" text [not null]
+  "minimum" numeric(15,3) [not null]
+  "target" numeric(15,3) [not null]
+  "supplier_id" uuid [null]
+  "active" boolean [not null, default: `true`]
+  Note: 'Nguyên liệu'
+}
+
+Table commands [headercolor: #47576f] {
+  "actor" text [not null]
+  "key" uuid [not null]
+  "fingerprint" text [not null]
+  "result" jsonb [null]
+  "created_at" timestamptz [not null, default: `now()`]
+  indexes {
+    (actor, key) [pk]
+  }
+  Note: 'Chống ghi trùng'
+}
+
+Table maintenance [headercolor: #47576f] {
+  "name" text [pk, not null]
+  "last_success" timestamptz [null]
+  "last_error" text [null]
+  "last_attempt" timestamptz [null]
+  Note: 'Bảo trì và sao lưu'
+}
+
+Table schema_migrations [headercolor: #47576f] {
+  "name" text [pk, not null]
+  "checksum" text [not null]
+  "applied_at" timestamptz [not null, default: `now()`]
+  Note: 'Lịch sử lược đồ'
+}
+
+Table shop [headercolor: #47576f] {
+  "id" boolean [pk, not null, default: `true`]
+  "mode" text [not null]
+  "name" text [not null, default: `'Mộc Café'::text`]
+  "address" text [not null, default: `''::text`]
+  "phone" text [not null, default: `''::text`]
+  "tax_code" text [not null, default: `''::text`]
+  "footer" text [not null, default: `'Cảm ơn bạn, hẹn gặp lại!'::text`]
+  "earn_every" integer [not null, default: `10000`]
+  "point_value" integer [not null, default: `500`]
+  "qr_mode" text [not null, default: `'review'::text`]
+  "bank_bin" text [not null, default: `''::text`]
+  "bank_account" text [not null, default: `''::text`]
+  "bank_owner" text [not null, default: `''::text`]
+  "low_days" integer [not null, default: `3`]
+  "print_kitchen" boolean [not null, default: `false`]
+  "print_receipt" boolean [not null, default: `false`]
+  "invoice_enabled" boolean [not null, default: `false`]
+  "created_at" timestamptz [not null, default: `now()`]
+  "auto_restock" boolean [not null, default: `true`]
+  "booking_enabled" boolean [not null, default: `false`]
+  "booking_open" integer [not null, default: `420`]
+  "booking_close" integer [not null, default: `1320`]
+  "booking_duration" integer [not null, default: `90`]
+  Note: 'Tùy chọn của quán'
+}
+
+Table business_plans [headercolor: #46469d] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null]
+  "inputs" jsonb [not null]
+  "version" integer [not null, default: `1`]
+  "updated_at" timestamptz [not null, default: `now()`]
+  "updated_by" uuid [not null]
+  Note: 'Phương án kinh doanh'
+}
+
+Table entries [headercolor: #46469d] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "shift_id" uuid [null]
+  "actor_id" uuid [not null]
+  "kind" text [not null]
+  "category" text [not null]
+  "note" text [not null]
+  "method" text [not null]
+  "amount" bigint [not null]
+  "purchase_id" uuid [null, unique]
+  "bill_id" uuid [null, unique]
+  "created_at" timestamptz [not null, default: `now()`]
+  Note: 'Bút toán thu chi'
+}
+
+Table expense_rules [headercolor: #46469d] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "label" text [not null]
+  "category" text [not null]
+  "amount" bigint [not null]
+  "due_day" integer [not null]
+  "starts_on" date [not null, default: `CURRENT_DATE`]
+  "active" boolean [not null, default: `true`]
+  Note: 'Chi phí định kỳ'
+}
+
+Table bills [headercolor: #46469d] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "rule_id" uuid [not null]
+  "label" text [not null]
+  "category" text [not null]
+  "amount" bigint [not null]
+  "due_on" date [not null]
+  "paid_at" timestamptz [null]
+  indexes {
+    (rule_id, due_on) [unique]
+  }
+  Note: 'Các khoản phải trả'
+}
+
+Table recipes [headercolor: #9a442e] {
+  "product_id" uuid [not null]
+  "ingredient_id" uuid [not null]
+  "quantity" numeric(15,3) [not null]
+  indexes {
+    (product_id, ingredient_id) [pk]
+  }
+  Note: 'Định mức món'
+}
+
+Table toppings [headercolor: #9a442e] {
+  "product_id" uuid [not null]
+  "name" text [not null]
+  "position" integer [not null]
+  "extra" integer [not null]
+  "ingredient_id" uuid [not null]
+  "quantity" numeric(15,3) [not null]
+  indexes {
+    (product_id, name) [pk]
+  }
+  Note: 'Món thêm'
+}
+
+Table products [headercolor: #9a442e] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "name" text [not null, unique]
+  "category" text [not null]
+  "price" integer [not null]
+  "photo" text [not null, default: `''::text`]
+  "description" text [not null, default: `''::text`]
+  "variants" jsonb [not null, default: `'[]'::jsonb`]
+  "active" boolean [not null, default: `true`]
+  "position" integer [not null, increment]
+  "updated_at" timestamptz [not null, default: `now()`]
+  Note: 'Món trên thực đơn'
+}
+
+Table photos [headercolor: #9a442e] {
+  "id" uuid [pk, not null, default: `gen_random_uuid()`]
+  "data" bytea [not null]
+  Note: 'Ảnh thực đơn'
+}
+
+TableGroup "Khách hàng & ưu đãi" [color: #7148a1] {
+  promotions
+  customers
+  point_entries
+}
+
+TableGroup "Bán hàng & phục vụ" [color: #07684f] {
+  cafe_tables
+  reservations
+  service_requests
+  orders
+}
+
+TableGroup "Thanh toán & chứng từ" [color: #165993] {
+  jobs
+  payments
+  bank_events
+}
+
+TableGroup "Vận hành ca" [color: #126a80] {
+  shifts
+  routines
+  routine_checks
+}
+
+TableGroup "Nhân sự & phân quyền" [color: #9d3f67] {
+  staff
+  sessions
+  schedules
+  audit
+  attendance
+  payouts
+}
+
+TableGroup "Mua hàng & kho" [color: #94551a] {
+  stock_moves
+  lots
+  suppliers
+  purchases
+  ingredients
+}
+
+TableGroup "Cấu hình & hệ thống" [color: #47576f] {
+  commands
+  maintenance
+  schema_migrations
+  shop
+}
+
+TableGroup "Sổ quỹ & kế hoạch" [color: #46469d] {
+  business_plans
+  entries
+  expense_rules
+  bills
+}
+
+TableGroup "Thực đơn & công thức" [color: #9a442e] {
+  recipes
+  toppings
+  products
+  photos
+}
+
+Ref attendance_staff_id_fkey: attendance.staff_id > staff.id
+Ref attendance_payout_id_fkey: attendance.payout_id > payouts.id
+Ref audit_actor_id_fkey: audit.actor_id > staff.id
+Ref bank_events_order_id_fkey: bank_events.order_id > orders.id
+Ref bills_rule_id_fkey: bills.rule_id > expense_rules.id
+Ref business_plans_updated_by_fkey: business_plans.updated_by > staff.id
+Ref entries_shift_id_fkey: entries.shift_id > shifts.id
+Ref entries_actor_id_fkey: entries.actor_id > staff.id
+Ref entries_purchase_id_fkey: purchases.id - entries.purchase_id
+Ref entries_bill_id_fkey: bills.id - entries.bill_id
+Ref ingredients_supplier_id_fkey: ingredients.supplier_id > suppliers.id
+Ref jobs_order_id_fkey: jobs.order_id > orders.id
+Ref lots_ingredient_id_fkey: lots.ingredient_id > ingredients.id
+Ref lots_purchase_id_fkey: lots.purchase_id > purchases.id
+Ref orders_shift_id_fkey: orders.shift_id > shifts.id
+Ref orders_table_id_fkey: orders.table_id > cafe_tables.id
+Ref orders_created_by_fkey: orders.created_by > staff.id
+Ref orders_customer_id_fkey: orders.customer_id > customers.id
+Ref orders_promo_id_fkey: orders.promo_id > promotions.id
+Ref payments_order_id_fkey: payments.order_id > orders.id
+Ref payments_shift_id_fkey: payments.shift_id > shifts.id
+Ref payments_actor_id_fkey: payments.actor_id > staff.id
+Ref payouts_staff_id_fkey: payouts.staff_id > staff.id
+Ref payouts_entry_id_fkey: entries.id - payouts.entry_id
+Ref payouts_created_by_fkey: payouts.created_by > staff.id
+Ref point_entries_customer_id_fkey: point_entries.customer_id > customers.id
+Ref point_entries_order_id_fkey: point_entries.order_id > orders.id
+Ref purchases_supplier_id_fkey: purchases.supplier_id > suppliers.id
+Ref purchases_created_by_fkey: purchases.created_by > staff.id
+Ref purchases_suggested_by_shift_fkey: purchases.suggested_by_shift > shifts.id
+Ref recipes_product_id_fkey: recipes.product_id > products.id
+Ref recipes_ingredient_id_fkey: recipes.ingredient_id > ingredients.id
+Ref reservations_table_id_fkey: reservations.table_id > cafe_tables.id
+Ref reservations_created_by_fkey: reservations.created_by > staff.id
+Ref routine_checks_routine_id_fkey: routine_checks.routine_id > routines.id
+Ref routine_checks_shift_id_fkey: routine_checks.shift_id > shifts.id
+Ref routine_checks_actor_id_fkey: routine_checks.actor_id > staff.id
+Ref schedules_staff_id_fkey: schedules.staff_id > staff.id
+Ref service_requests_order_id_fkey: service_requests.order_id > orders.id
+Ref service_requests_resolved_by_fkey: service_requests.resolved_by > staff.id
+Ref sessions_staff_id_fkey: sessions.staff_id > staff.id
+Ref shifts_opened_by_fkey: shifts.opened_by > staff.id
+Ref shifts_closed_by_fkey: shifts.closed_by > staff.id
+Ref stock_moves_ingredient_id_fkey: stock_moves.ingredient_id > ingredients.id
+Ref stock_moves_lot_id_fkey: stock_moves.lot_id > lots.id
+Ref stock_moves_order_id_fkey: stock_moves.order_id > orders.id
+Ref stock_moves_actor_id_fkey: stock_moves.actor_id > staff.id
+Ref toppings_product_id_fkey: toppings.product_id > products.id
+Ref toppings_ingredient_id_fkey: toppings.ingredient_id > ingredients.id
